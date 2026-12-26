@@ -4,13 +4,17 @@
  */
 
 import { ObservatoryEnvironment } from "./environment.js";
+import { PlayerVehicle } from "./player.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
+const PLAY_BOUNDS = { left: 90, right: LOGICAL_WIDTH - 90, top: 24, bottom: LOGICAL_HEIGHT - 16 };
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const environment = new ObservatoryEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+const player = new PlayerVehicle(LOGICAL_WIDTH / 2, 540);
+const keys = {};
 
 const mainMenu = document.getElementById("mainMenu");
 const modalOverlay = document.getElementById("modalOverlay");
@@ -104,6 +108,7 @@ function closeModal() {
 
 function startGame() {
   closeModal();
+  player.reset(LOGICAL_WIDTH / 2, 540);
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
 }
@@ -115,6 +120,9 @@ function returnToMenu() {
 
 function update(dt) {
   elapsed += dt;
+  if (gameState === "PLAYING") {
+    player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
+  }
 }
 
 function render() {
@@ -122,11 +130,16 @@ function render() {
   environment.render(ctx, elapsed, gameState === "PLAYING");
 
   if (gameState === "PLAYING") {
+    player.render(ctx, elapsed);
     ctx.fillStyle = "rgba(241, 245, 249, 0.88)";
-    ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("OBSERVATORY ACTIVE — PRESS ESC FOR MENU", LOGICAL_WIDTH / 2, 36);
+    ctx.fillText(
+      "MOVE: A/D or ARROWS  |  JUMP: W/UP/SPACE  |  ROTATE: Q/E  |  MENU: ESC",
+      LOGICAL_WIDTH / 2,
+      28
+    );
   }
 }
 
@@ -161,6 +174,7 @@ function init() {
   });
 
   window.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
     if (e.key === "Escape") {
       if (!modalOverlay.classList.contains("hidden")) {
         closeModal();
@@ -168,6 +182,10 @@ function init() {
         returnToMenu();
       }
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
   });
 
   requestAnimationFrame(gameLoop);
