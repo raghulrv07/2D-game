@@ -31,9 +31,15 @@ const btnInstructions = document.getElementById("btnInstructions");
 const btnCredits = document.getElementById("btnCredits");
 const btnCloseModal = document.getElementById("btnCloseModal");
 
-let gameState = "MENU"; // "MENU" | "PLAYING"
+let gameState = "MENU"; // "MENU" | "PLAYING" | "LEVEL_COMPLETE"
 let lastTime = 0;
 let elapsed = 0;
+
+// Level 1 simple moving obstacles
+const obstacles = [
+  { x: 430, y: 450, r: 16, baseX: 430, range: 90, speed: 1.4 },
+  { x: 850, y: 450, r: 16, baseX: 850, range: 90, speed: -1.4 },
+];
 
 // Background starfield / orbital particles
 const particles = Array.from({ length: 70 }, () => ({
@@ -116,6 +122,8 @@ function startGame() {
   environment.resetStations();
   oreManager.reset();
   penumbra.reset();
+  // Beginner-friendly penumbra speed for Level 1
+  for (const z of penumbra.zones) z.speed *= 0.65;
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
 }
@@ -140,6 +148,39 @@ function updateStations(dt) {
   }
 }
 
+function updateObstacles(dt) {
+  for (const obs of obstacles) {
+    obs.x = obs.baseX + Math.sin(elapsed * obs.speed) * obs.range;
+    const dx = player.x - obs.x;
+    const dy = player.y - obs.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < player.radius + obs.r) {
+      const nx = dx / (dist || 1);
+      const ny = dy / (dist || 1);
+      player.vx = nx * 260;
+      player.vy = ny * 260 - 120;
+      penumbra.integrity = Math.max(0, penumbra.integrity - 18 * dt * 10);
+    }
+  }
+}
+
+function checkLevelComplete() {
+  const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
+  const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
+  if (activatedCount >= 3 && totalOres >= 3) {
+    gameState = "LEVEL_COMPLETE";
+    modalTitle.textContent = "LEVEL 1 COMPLETE";
+    modalBody.innerHTML = `
+      <p><strong>Tutorial Sector Stabilized!</strong></p>
+      <p>Stations Activated: <strong>${activatedCount} / ${environment.collectorRings.length}</strong></p>
+      <p>Ores Separated: <strong>${totalOres}</strong></p>
+      <p>Press <strong>BACK</strong> or <strong>ESC</strong> to return to the Main Menu.</p>
+    `;
+    modalOverlay.classList.remove("hidden");
+    modalOverlay.setAttribute("aria-hidden", "false");
+  }
+}
+
 function update(dt) {
   elapsed += dt;
   if (gameState === "PLAYING") {
@@ -148,10 +189,12 @@ function update(dt) {
     updateStations(dt);
     oreManager.update(dt, player, environment.collectorRings);
     penumbra.update(dt, player);
+    updateObstacles(dt);
     if (penumbra.integrity <= 0) {
       player.reset(LOGICAL_WIDTH / 2, 540);
       penumbra.integrity = 100;
     }
+    checkLevelComplete();
   }
 }
 
@@ -178,6 +221,21 @@ function render() {
     }
 
     oreManager.render(ctx, elapsed);
+    for (const obs of obstacles) {
+      ctx.save();
+      ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, obs.r + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(obs.x, obs.y, obs.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
     player.render(ctx, elapsed);
     penumbra.render(ctx, elapsed);
 
@@ -201,6 +259,21 @@ function render() {
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
     ctx.fillText("HOLD Q / E NEAR STATIONS TO CHARGE  |  ESC: MENU", LOGICAL_WIDTH / 2, 30);
+
+    // Beginner-friendly Level 1 tutorial objective
+    const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
+    const cargoTotal2 = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
+    let tip = "LEVEL 1 GOAL: ACTIVATE 3 STATIONS & SEPARATE 3 ORES";
+    if (totalOres === 0 && cargoTotal2 === 0) {
+      tip = "STEP 1: MOVE (A/D) & JUMP (SPACE) TO COLLECT ORES";
+    } else if (cargoTotal2 > 0 && totalOres < 3) {
+      tip = "STEP 2: HOLD Q / E NEAR A COLLECTOR RING TO SEPARATE ORES";
+    } else if (activatedCount < 3) {
+      tip = `STEP 3: CHARGE STATIONS (${activatedCount}/3) BY SPINNING NEARBY`;
+    }
+    ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
+    ctx.font = "600 14px system-ui, -apple-system, sans-serif";
+    ctx.fillText(tip, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 20);
   }
 }
 
