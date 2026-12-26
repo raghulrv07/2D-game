@@ -6,6 +6,7 @@
 import { ObservatoryEnvironment } from "./environment.js";
 import { PlayerVehicle } from "./player.js";
 import { OreManager } from "./ores.js";
+import { SolarPenumbraSystem } from "./penumbra.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -16,6 +17,7 @@ const ctx = canvas.getContext("2d");
 const environment = new ObservatoryEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 const player = new PlayerVehicle(LOGICAL_WIDTH / 2, 540);
 const oreManager = new OreManager();
+const penumbra = new SolarPenumbraSystem(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 const keys = {};
 
 const mainMenu = document.getElementById("mainMenu");
@@ -113,6 +115,7 @@ function startGame() {
   player.reset(LOGICAL_WIDTH / 2, 540);
   environment.resetStations();
   oreManager.reset();
+  penumbra.reset();
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
 }
@@ -144,6 +147,11 @@ function update(dt) {
     player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
     updateStations(dt);
     oreManager.update(dt, player, environment.collectorRings);
+    penumbra.update(dt, player);
+    if (penumbra.integrity <= 0) {
+      player.reset(LOGICAL_WIDTH / 2, 540);
+      penumbra.integrity = 100;
+    }
   }
 }
 
@@ -171,6 +179,7 @@ function render() {
 
     oreManager.render(ctx, elapsed);
     player.render(ctx, elapsed);
+    penumbra.render(ctx, elapsed);
 
     const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
     const { cryo, solar, void: voidOre } = oreManager.collected;
@@ -184,7 +193,11 @@ function render() {
       30
     );
     ctx.textAlign = "right";
-    ctx.fillText(`SPIN CHARGE: ${Math.round(player.spinCharge * 100)}%`, LOGICAL_WIDTH - 28, 30);
+    ctx.fillText(
+      `SHIELD: ${Math.round(penumbra.integrity)}%  |  SPIN: ${Math.round(player.spinCharge * 100)}%`,
+      LOGICAL_WIDTH - 28,
+      30
+    );
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
     ctx.fillText("HOLD Q / E NEAR STATIONS TO CHARGE  |  ESC: MENU", LOGICAL_WIDTH / 2, 30);
