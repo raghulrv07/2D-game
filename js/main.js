@@ -35,6 +35,7 @@ let gameState = "MENU"; // "MENU" | "PLAYING" | "LEVEL_COMPLETE"
 let currentLevel = 1;
 let lastTime = 0;
 let elapsed = 0;
+const camera = { x: 0, y: 0 };
 
 // Level obstacles (Level 1 uses first 2; Level 2 uses all 3 at higher speed)
 const obstacles = [
@@ -207,6 +208,14 @@ function checkLevelComplete() {
   }
 }
 
+function updateCamera(dt) {
+  const targetX = Math.max(-24, Math.min(24, (player.x - LOGICAL_WIDTH / 2) * 0.06));
+  const targetY = Math.max(-16, Math.min(16, (player.y - LOGICAL_HEIGHT / 2) * 0.05));
+  const smooth = Math.min(1, dt * 6);
+  camera.x += (targetX - camera.x) * smooth;
+  camera.y += (targetY - camera.y) * smooth;
+}
+
 function update(dt) {
   elapsed += dt;
   if (gameState === "PLAYING") {
@@ -216,6 +225,7 @@ function update(dt) {
     oreManager.update(dt, player, environment.collectorRings);
     penumbra.update(dt, player);
     updateObstacles(dt);
+    updateCamera(dt);
     if (penumbra.integrity <= 0) {
       player.reset(LOGICAL_WIDTH / 2, 540);
       penumbra.integrity = 100;
@@ -226,6 +236,11 @@ function update(dt) {
 
 function render() {
   ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  ctx.save();
+  if (gameState === "PLAYING") {
+    ctx.translate(-camera.x, -camera.y);
+  }
   environment.render(ctx, elapsed, gameState === "PLAYING");
 
   if (gameState === "PLAYING") {
@@ -266,7 +281,9 @@ function render() {
     }
     player.render(ctx, elapsed);
     penumbra.render(ctx, elapsed);
+    ctx.restore();
 
+    // Screen-space HUD (always aligned regardless of camera)
     const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
     const { cryo, solar, void: voidOre } = oreManager.collected;
     const cargoTotal = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
@@ -304,6 +321,8 @@ function render() {
     ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
     ctx.font = "600 14px system-ui, -apple-system, sans-serif";
     ctx.fillText(tip, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 20);
+  } else {
+    ctx.restore();
   }
 }
 
