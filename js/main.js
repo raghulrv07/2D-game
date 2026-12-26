@@ -145,7 +145,7 @@ function render() {
 
 function gameLoop(timestamp) {
   if (!lastTime) lastTime = timestamp;
-  const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
   lastTime = timestamp;
 
   update(dt);
@@ -186,6 +186,10 @@ function init() {
 
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
+  });
+
+  window.addEventListener("blur", () => {
+    for (const k of Object.keys(keys)) keys[k] = false;
   });
 
   requestAnimationFrame(gameLoop);

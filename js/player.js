@@ -20,8 +20,11 @@ export class PlayerVehicle {
 
     this.moveSpeed = 420;
     this.accel = 2400;
+    this.airAccel = 1800;
     this.friction = 0.86;
+    this.airFriction = 0.94;
     this.gravity = 1350;
+    this.maxFallSpeed = 900;
     this.jumpForce = -620;
     this.rotSpeed = 3.6;
 
@@ -40,16 +43,19 @@ export class PlayerVehicle {
   }
 
   update(dt, keys, platforms, bounds) {
-    // Horizontal movement
+    // Horizontal movement with ground/air acceleration & friction
     let moveDir = 0;
     if (keys["ArrowLeft"] || keys["KeyA"]) moveDir -= 1;
     if (keys["ArrowRight"] || keys["KeyD"]) moveDir += 1;
 
+    const currentAccel = this.onGround ? this.accel : this.airAccel;
+    const currentFriction = this.onGround ? this.friction : this.airFriction;
+
     if (moveDir !== 0) {
-      this.vx += moveDir * this.accel * dt;
+      this.vx += moveDir * currentAccel * dt;
       this.vx = Math.max(-this.moveSpeed, Math.min(this.moveSpeed, this.vx));
     } else {
-      this.vx *= Math.pow(this.friction, dt * 60);
+      this.vx *= Math.pow(currentFriction, dt * 60);
       if (Math.abs(this.vx) < 2) this.vx = 0;
     }
 
@@ -72,8 +78,8 @@ export class PlayerVehicle {
       this.angle += (targetBank - this.angle) * Math.min(1, dt * 10);
     }
 
-    // Gravity
-    this.vy += this.gravity * dt;
+    // Gravity with terminal velocity clamp
+    this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * dt);
 
     // Integrate position
     const prevY = this.y;
