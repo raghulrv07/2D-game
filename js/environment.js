@@ -33,11 +33,12 @@ export class ObservatoryEnvironment {
     }));
 
     this.platforms = [
-      { x: 140, y: 520, w: 230, h: 18, accent: PALETTE.cyan },
-      { x: 515, y: 590, w: 250, h: 20, accent: PALETTE.amber },
-      { x: 910, y: 520, w: 230, h: 18, accent: PALETTE.cyan },
-      { x: 290, y: 365, w: 170, h: 14, accent: PALETTE.cyan },
-      { x: 820, y: 365, w: 170, h: 14, accent: PALETTE.cyan },
+      { x: 140, y: 520, w: 230, h: 18, accent: PALETTE.cyan, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
+      { x: 515, y: 590, w: 250, h: 20, accent: PALETTE.amber, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
+      { x: 910, y: 520, w: 230, h: 18, accent: PALETTE.cyan, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
+      { x: 290, y: 365, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
+      { x: 820, y: 365, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
+      { x: 555, y: 270, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
     ];
 
     this.collectorRings = [
@@ -53,6 +54,32 @@ export class ObservatoryEnvironment {
     for (const ring of this.collectorRings) {
       ring.charge = 0;
       ring.activated = false;
+    }
+    for (const p of this.platforms) {
+      p.triggered = false;
+      p.timer = 2.0;
+      p.broken = false;
+      p.respawnTimer = 0;
+    }
+  }
+
+  updatePlatforms(dt) {
+    for (const p of this.platforms) {
+      if (!p.unstable) continue;
+      if (p.broken) {
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0) {
+          p.broken = false;
+          p.triggered = false;
+          p.timer = 2.0;
+        }
+      } else if (p.triggered) {
+        p.timer -= dt;
+        if (p.timer <= 0) {
+          p.broken = true;
+          p.respawnTimer = 3.5;
+        }
+      }
     }
   }
 
@@ -183,19 +210,51 @@ export class ObservatoryEnvironment {
     }
   }
 
-  drawPlatforms(ctx) {
+  drawPlatforms(ctx, elapsed) {
     for (const p of this.platforms) {
-      ctx.fillStyle = PALETTE.metalMid;
+      if (p.broken) {
+        // Faint respawn outline
+        ctx.save();
+        ctx.strokeStyle = "rgba(249, 115, 22, 0.22)";
+        ctx.setLineDash([6, 6]);
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.restore();
+        continue;
+      }
+
+      let shakeX = 0;
+      let shakeY = 0;
+      let topColor = p.accent;
+
+      if (p.unstable && p.triggered) {
+        const urgency = 1 - Math.max(0, p.timer) / 2.0;
+        const mag = 1.5 + urgency * 3.5;
+        shakeX = (Math.random() - 0.5) * mag * 2;
+        shakeY = (Math.random() - 0.5) * mag;
+        const flash = Math.sin(elapsed * (12 + urgency * 24)) > 0;
+        topColor = flash ? "#ef4444" : "#f97316";
+      }
+
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+      ctx.fillStyle = p.unstable ? "#291d18" : PALETTE.metalMid;
       ctx.fillRect(p.x, p.y, p.w, p.h);
 
       // Top energy trim
-      ctx.fillStyle = p.accent;
+      ctx.fillStyle = topColor;
       ctx.fillRect(p.x, p.y, p.w, 3);
 
-      // Subtle bottom bevel
-      ctx.strokeStyle = PALETTE.metalLight;
+      // Warning countdown bar on unstable triggered tiles
+      if (p.unstable && p.triggered) {
+        const ratio = Math.max(0, p.timer / 2.0);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(p.x, p.y + p.h - 3, p.w * ratio, 3);
+      }
+
+      ctx.strokeStyle = p.unstable ? "rgba(249, 115, 22, 0.5)" : PALETTE.metalLight;
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x, p.y, p.w, p.h);
+      ctx.restore();
     }
   }
 
@@ -244,7 +303,7 @@ export class ObservatoryEnvironment {
     this.drawPlanets(ctx);
     this.drawObservatoryStructures(ctx, elapsed);
     if (showArenaDetails) {
-      this.drawPlatforms(ctx);
+      this.drawPlatforms(ctx, elapsed);
       this.drawCollectorRings(ctx, elapsed);
     }
   }

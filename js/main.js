@@ -140,6 +140,7 @@ function updateStations(dt) {
 function update(dt) {
   elapsed += dt;
   if (gameState === "PLAYING") {
+    environment.updatePlatforms(dt);
     player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
     updateStations(dt);
     oreManager.update(dt, player, environment.collectorRings);

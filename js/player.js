@@ -100,12 +100,16 @@ export class PlayerVehicle {
     this.onGround = false;
     if (this.vy >= 0) {
       for (const p of platforms) {
+        if (p.broken) continue;
         const withinX = this.x + this.radius * 0.6 > p.x && this.x - this.radius * 0.6 < p.x + p.w;
         const crossedTop = prevY + this.radius <= p.y + 6 && this.y + this.radius >= p.y;
         if (withinX && crossedTop) {
           this.y = p.y - this.radius;
           this.vy = 0;
           this.onGround = true;
+          if (p.unstable && !p.triggered) {
+            p.triggered = true;
+          }
           break;
         }
       }
