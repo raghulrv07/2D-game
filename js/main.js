@@ -5,6 +5,7 @@
 
 import { ObservatoryEnvironment } from "./environment.js";
 import { PlayerVehicle } from "./player.js";
+import { OreManager } from "./ores.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -14,6 +15,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const environment = new ObservatoryEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 const player = new PlayerVehicle(LOGICAL_WIDTH / 2, 540);
+const oreManager = new OreManager();
 const keys = {};
 
 const mainMenu = document.getElementById("mainMenu");
@@ -110,6 +112,7 @@ function startGame() {
   closeModal();
   player.reset(LOGICAL_WIDTH / 2, 540);
   environment.resetStations();
+  oreManager.reset();
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
 }
@@ -139,6 +142,7 @@ function update(dt) {
   if (gameState === "PLAYING") {
     player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
     updateStations(dt);
+    oreManager.update(dt, player, environment.collectorRings);
   }
 }
 
@@ -164,13 +168,20 @@ function render() {
       }
     }
 
+    oreManager.render(ctx, elapsed);
     player.render(ctx, elapsed);
 
     const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
+    const { cryo, solar, void: voidOre } = oreManager.collected;
+    const cargoTotal = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
     ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
     ctx.font = "600 15px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`STATIONS: ${activatedCount} / ${environment.collectorRings.length}`, 28, 30);
+    ctx.fillText(
+      `STATIONS: ${activatedCount}/${environment.collectorRings.length}  |  CRYO: ${cryo}  SOLAR: ${solar}  VOID: ${voidOre}  (CARGO: ${cargoTotal})`,
+      28,
+      30
+    );
     ctx.textAlign = "right";
     ctx.fillText(`SPIN CHARGE: ${Math.round(player.spinCharge * 100)}%`, LOGICAL_WIDTH - 28, 30);
     ctx.textAlign = "center";
