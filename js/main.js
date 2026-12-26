@@ -494,6 +494,12 @@ function init() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (
+      gameState === "PLAYING" &&
+      (e.code === "Space" || e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "ArrowLeft" || e.code === "ArrowRight")
+    ) {
+      e.preventDefault();
+    }
     if (!keys[e.code] && (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") && gameState === "PLAYING" && player.onGround) {
       audio.playJump();
     }
