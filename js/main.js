@@ -31,8 +31,23 @@ const btnInstructions = document.getElementById("btnInstructions");
 const btnCredits = document.getElementById("btnCredits");
 const btnCloseModal = document.getElementById("btnCloseModal");
 
-let gameState = "MENU"; // "MENU" | "PLAYING" | "LEVEL_COMPLETE"
+const gameHud = document.getElementById("gameHud");
+const hudLevel = document.getElementById("hudLevel");
+const hudScore = document.getElementById("hudScore");
+const hudTimer = document.getElementById("hudTimer");
+const hudProgressText = document.getElementById("hudProgressText");
+const hudProgressBar = document.getElementById("hudProgressBar");
+const hudCryo = document.getElementById("hudCryo");
+const hudSolar = document.getElementById("hudSolar");
+const hudVoid = document.getElementById("hudVoid");
+const hudCargo = document.getElementById("hudCargo");
+const hudShield = document.getElementById("hudShield");
+const hudSpin = document.getElementById("hudSpin");
+const btnPause = document.getElementById("btnPause");
+
+let gameState = "MENU"; // "MENU" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE"
 let currentLevel = 1;
+let levelTime = 0;
 let lastTime = 0;
 let elapsed = 0;
 const camera = { x: 0, y: 0 };
@@ -121,6 +136,7 @@ function closeModal() {
 
 function startLevel(level = 1) {
   currentLevel = level;
+  levelTime = 0;
   closeModal();
   player.reset(LOGICAL_WIDTH / 2, 540);
   environment.resetStations();
@@ -130,6 +146,7 @@ function startLevel(level = 1) {
   for (const z of penumbra.zones) z.speed *= penumbraScale;
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
+  gameHud.classList.remove("hidden");
 }
 
 function startGame() {
@@ -138,7 +155,30 @@ function startGame() {
 
 function returnToMenu() {
   gameState = "MENU";
+  gameHud.classList.add("hidden");
   mainMenu.classList.remove("hidden");
+}
+
+function togglePause() {
+  if (gameState === "PLAYING") {
+    gameState = "PAUSED";
+    modalTitle.textContent = "PAUSED";
+    modalBody.innerHTML = `
+      <p>Simulation paused. Resume or return to Main Menu.</p>
+      <button id="btnResume" class="sci-btn sci-btn--primary" type="button">
+        <span class="btn-label">RESUME</span>
+      </button>
+    `;
+    document.getElementById("btnResume").addEventListener("click", () => {
+      closeModal();
+      gameState = "PLAYING";
+    });
+    modalOverlay.classList.remove("hidden");
+    modalOverlay.setAttribute("aria-hidden", "false");
+  } else if (gameState === "PAUSED") {
+    closeModal();
+    gameState = "PLAYING";
+  }
 }
 
 function updateStations(dt) {
@@ -216,9 +256,38 @@ function updateCamera(dt) {
   camera.y += (targetY - camera.y) * smooth;
 }
 
+function updateHud() {
+  const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
+  const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
+  const cargoTotal = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
+  const reqStations = currentLevel === 1 ? 3 : environment.collectorRings.length;
+  const reqOres = currentLevel === 1 ? 3 : 6;
+
+  const progress = Math.min(
+    100,
+    Math.round(((activatedCount / reqStations + Math.min(1, totalOres / reqOres)) / 2) * 100)
+  );
+  const score = activatedCount * 250 + totalOres * 100;
+  const mins = String(Math.floor(levelTime / 60)).padStart(2, "0");
+  const secs = String(Math.floor(levelTime % 60)).padStart(2, "0");
+
+  hudLevel.textContent = String(currentLevel).padStart(2, "0");
+  hudScore.textContent = String(score);
+  hudTimer.textContent = `${mins}:${secs}`;
+  hudProgressText.textContent = `${progress}%`;
+  hudProgressBar.style.width = `${progress}%`;
+  hudCryo.textContent = String(oreManager.collected.cryo);
+  hudSolar.textContent = String(oreManager.collected.solar);
+  hudVoid.textContent = String(oreManager.collected.void);
+  hudCargo.textContent = String(cargoTotal);
+  hudShield.textContent = `${Math.round(penumbra.integrity)}%`;
+  hudSpin.textContent = `${Math.round(player.spinCharge * 100)}%`;
+}
+
 function update(dt) {
   elapsed += dt;
   if (gameState === "PLAYING") {
+    levelTime += dt;
     environment.updatePlatforms(dt);
     player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
     updateStations(dt);
@@ -226,6 +295,7 @@ function update(dt) {
     penumbra.update(dt, player);
     updateObstacles(dt);
     updateCamera(dt);
+    updateHud();
     if (penumbra.integrity <= 0) {
       player.reset(LOGICAL_WIDTH / 2, 540);
       penumbra.integrity = 100;
@@ -283,29 +353,8 @@ function render() {
     penumbra.render(ctx, elapsed);
     ctx.restore();
 
-    // Screen-space HUD (always aligned regardless of camera)
+    // Screen-space HUD objective banner
     const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
-    const { cryo, solar, void: voidOre } = oreManager.collected;
-    const cargoTotal = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
-    ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
-    ctx.font = "600 15px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(
-      `STATIONS: ${activatedCount}/${environment.collectorRings.length}  |  CRYO: ${cryo}  SOLAR: ${solar}  VOID: ${voidOre}  (CARGO: ${cargoTotal})`,
-      28,
-      30
-    );
-    ctx.textAlign = "right";
-    ctx.fillText(
-      `SHIELD: ${Math.round(penumbra.integrity)}%  |  SPIN: ${Math.round(player.spinCharge * 100)}%`,
-      LOGICAL_WIDTH - 28,
-      30
-    );
-    ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
-    ctx.fillText("HOLD Q / E NEAR STATIONS TO CHARGE  |  ESC: MENU", LOGICAL_WIDTH / 2, 30);
-
-    // Level objective banner
     const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
     const cargoTotal2 = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
     let tip = `LEVEL ${currentLevel} GOAL: ACTIVATE ${currentLevel === 1 ? 3 : 5} STATIONS & SEPARATE ${currentLevel === 1 ? 3 : 6} ORES`;
@@ -320,6 +369,7 @@ function render() {
     }
     ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
     ctx.font = "600 14px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
     ctx.fillText(tip, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 20);
   } else {
     ctx.restore();
@@ -350,7 +400,13 @@ function init() {
   btnSettings.addEventListener("click", () => openModal("SETTINGS"));
   btnInstructions.addEventListener("click", () => openModal("INSTRUCTIONS"));
   btnCredits.addEventListener("click", () => openModal("CREDITS"));
-  btnCloseModal.addEventListener("click", closeModal);
+  btnCloseModal.addEventListener("click", () => {
+    closeModal();
+    if (gameState === "PAUSED" || gameState === "LEVEL_COMPLETE") {
+      returnToMenu();
+    }
+  });
+  btnPause.addEventListener("click", togglePause);
 
   modalOverlay.addEventListener("click", (e) => {
     if (e.target === modalOverlay) closeModal();

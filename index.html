@@ -11,6 +11,56 @@
     <div class="viewport-frame">
       <canvas id="gameCanvas" aria-label="Eclipse Centrifuge Game Canvas"></canvas>
 
+      <!-- In-Game HUD -->
+      <header id="gameHud" class="game-hud hidden" aria-label="Game HUD">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">LEVEL</span>
+            <span id="hudLevel" class="hud-value">01</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">SCORE</span>
+            <span id="hudScore" class="hud-value">0</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">TIME</span>
+            <span id="hudTimer" class="hud-value">00:00</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-progress-wrap">
+            <div class="hud-progress-header">
+              <span class="hud-label">SECTOR PROGRESS</span>
+              <span id="hudProgressText" class="hud-value">0%</span>
+            </div>
+            <div class="hud-progress-track">
+              <div id="hudProgressBar" class="hud-progress-fill"></div>
+            </div>
+          </div>
+          <div class="hud-ores">
+            <span class="ore-tag ore-cryo">CRYO <strong id="hudCryo">0</strong></span>
+            <span class="ore-tag ore-solar">SOLAR <strong id="hudSolar">0</strong></span>
+            <span class="ore-tag ore-void">VOID <strong id="hudVoid">0</strong></span>
+            <span class="ore-tag ore-cargo">CARGO <strong id="hudCargo">0</strong></span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">SHIELD</span>
+            <span id="hudShield" class="hud-value">100%</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">SPIN</span>
+            <span id="hudSpin" class="hud-value">0%</span>
+          </div>
+          <button id="btnPause" class="sci-btn sci-btn--compact" type="button">
+            <span class="btn-label">PAUSE</span>
+          </button>
+        </div>
+      </header>
+
       <!-- Main Menu Overlay -->
       <section id="mainMenu" class="menu-overlay" aria-label="Main Menu">
         <div class="menu-panel">
