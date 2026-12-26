@@ -32,13 +32,15 @@ const btnCredits = document.getElementById("btnCredits");
 const btnCloseModal = document.getElementById("btnCloseModal");
 
 let gameState = "MENU"; // "MENU" | "PLAYING" | "LEVEL_COMPLETE"
+let currentLevel = 1;
 let lastTime = 0;
 let elapsed = 0;
 
-// Level 1 simple moving obstacles
+// Level obstacles (Level 1 uses first 2; Level 2 uses all 3 at higher speed)
 const obstacles = [
   { x: 430, y: 450, r: 16, baseX: 430, range: 90, speed: 1.4 },
   { x: 850, y: 450, r: 16, baseX: 850, range: 90, speed: -1.4 },
+  { x: 640, y: 215, r: 16, baseX: 640, range: 160, speed: 2.0 },
 ];
 
 // Background starfield / orbital particles
@@ -116,16 +118,21 @@ function closeModal() {
   modalOverlay.setAttribute("aria-hidden", "true");
 }
 
-function startGame() {
+function startLevel(level = 1) {
+  currentLevel = level;
   closeModal();
   player.reset(LOGICAL_WIDTH / 2, 540);
   environment.resetStations();
   oreManager.reset();
   penumbra.reset();
-  // Beginner-friendly penumbra speed for Level 1
-  for (const z of penumbra.zones) z.speed *= 0.65;
+  const penumbraScale = currentLevel === 1 ? 0.65 : 1.15;
+  for (const z of penumbra.zones) z.speed *= penumbraScale;
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
+}
+
+function startGame() {
+  startLevel(1);
 }
 
 function returnToMenu() {
@@ -149,8 +156,11 @@ function updateStations(dt) {
 }
 
 function updateObstacles(dt) {
-  for (const obs of obstacles) {
-    obs.x = obs.baseX + Math.sin(elapsed * obs.speed) * obs.range;
+  const activeCount = currentLevel === 1 ? 2 : obstacles.length;
+  const speedMult = currentLevel === 1 ? 1 : 1.35;
+  for (let i = 0; i < activeCount; i++) {
+    const obs = obstacles[i];
+    obs.x = obs.baseX + Math.sin(elapsed * obs.speed * speedMult) * obs.range;
     const dx = player.x - obs.x;
     const dy = player.y - obs.y;
     const dist = Math.hypot(dx, dy);
@@ -167,15 +177,31 @@ function updateObstacles(dt) {
 function checkLevelComplete() {
   const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
   const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
-  if (activatedCount >= 3 && totalOres >= 3) {
+  const reqStations = currentLevel === 1 ? 3 : environment.collectorRings.length;
+  const reqOres = currentLevel === 1 ? 3 : 6;
+
+  if (activatedCount >= reqStations && totalOres >= reqOres) {
     gameState = "LEVEL_COMPLETE";
-    modalTitle.textContent = "LEVEL 1 COMPLETE";
-    modalBody.innerHTML = `
-      <p><strong>Tutorial Sector Stabilized!</strong></p>
-      <p>Stations Activated: <strong>${activatedCount} / ${environment.collectorRings.length}</strong></p>
-      <p>Ores Separated: <strong>${totalOres}</strong></p>
-      <p>Press <strong>BACK</strong> or <strong>ESC</strong> to return to the Main Menu.</p>
-    `;
+    if (currentLevel === 1) {
+      modalTitle.textContent = "LEVEL 1 COMPLETE";
+      modalBody.innerHTML = `
+        <p><strong>Tutorial Sector Stabilized!</strong></p>
+        <p>Stations Activated: <strong>${activatedCount} / ${environment.collectorRings.length}</strong></p>
+        <p>Ores Separated: <strong>${totalOres}</strong></p>
+        <button id="btnNextLevel" class="sci-btn sci-btn--primary" type="button">
+          <span class="btn-label">START LEVEL 2</span>
+        </button>
+      `;
+      document.getElementById("btnNextLevel").addEventListener("click", () => startLevel(2));
+    } else {
+      modalTitle.textContent = "OBSERVATORY STABILIZED";
+      modalBody.innerHTML = `
+        <p><strong>ALL SECTORS SECURED — VICTORY!</strong></p>
+        <p>Final Stations Activated: <strong>${activatedCount} / ${environment.collectorRings.length}</strong></p>
+        <p>Total Ores Separated: <strong>${totalOres}</strong></p>
+        <p>Press <strong>BACK</strong> or <strong>ESC</strong> to return to the Main Menu.</p>
+      `;
+    }
     modalOverlay.classList.remove("hidden");
     modalOverlay.setAttribute("aria-hidden", "false");
   }
@@ -221,7 +247,9 @@ function render() {
     }
 
     oreManager.render(ctx, elapsed);
-    for (const obs of obstacles) {
+    const activeObs = currentLevel === 1 ? 2 : obstacles.length;
+    for (let i = 0; i < activeObs; i++) {
+      const obs = obstacles[i];
       ctx.save();
       ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
       ctx.beginPath();
@@ -260,16 +288,18 @@ function render() {
     ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
     ctx.fillText("HOLD Q / E NEAR STATIONS TO CHARGE  |  ESC: MENU", LOGICAL_WIDTH / 2, 30);
 
-    // Beginner-friendly Level 1 tutorial objective
+    // Level objective banner
     const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
     const cargoTotal2 = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
-    let tip = "LEVEL 1 GOAL: ACTIVATE 3 STATIONS & SEPARATE 3 ORES";
-    if (totalOres === 0 && cargoTotal2 === 0) {
-      tip = "STEP 1: MOVE (A/D) & JUMP (SPACE) TO COLLECT ORES";
-    } else if (cargoTotal2 > 0 && totalOres < 3) {
-      tip = "STEP 2: HOLD Q / E NEAR A COLLECTOR RING TO SEPARATE ORES";
-    } else if (activatedCount < 3) {
-      tip = `STEP 3: CHARGE STATIONS (${activatedCount}/3) BY SPINNING NEARBY`;
+    let tip = `LEVEL ${currentLevel} GOAL: ACTIVATE ${currentLevel === 1 ? 3 : 5} STATIONS & SEPARATE ${currentLevel === 1 ? 3 : 6} ORES`;
+    if (currentLevel === 1) {
+      if (totalOres === 0 && cargoTotal2 === 0) {
+        tip = "STEP 1: MOVE (A/D) & JUMP (SPACE) TO COLLECT ORES";
+      } else if (cargoTotal2 > 0 && totalOres < 3) {
+        tip = "STEP 2: HOLD Q / E NEAR A COLLECTOR RING TO SEPARATE ORES";
+      } else if (activatedCount < 3) {
+        tip = `STEP 3: CHARGE STATIONS (${activatedCount}/3) BY SPINNING NEARBY`;
+      }
     }
     ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
     ctx.font = "600 14px system-ui, -apple-system, sans-serif";
