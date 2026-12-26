@@ -1,13 +1,16 @@
 /**
- * Phase 2: Premium Main Menu — ECLIPSE CENTRIFUGE
- * Animated sci-fi centrifuge/eclipse background + interactive menu navigation.
+ * Phase 3: Game Environment — ECLIPSE CENTRIFUGE
+ * Integrates the futuristic observatory environment with the Main Menu and game loop.
  */
+
+import { ObservatoryEnvironment } from "./environment.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
+const environment = new ObservatoryEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
 const mainMenu = document.getElementById("mainMenu");
 const modalOverlay = document.getElementById("modalOverlay");
@@ -112,84 +115,18 @@ function returnToMenu() {
 
 function update(dt) {
   elapsed += dt;
-  for (const p of particles) {
-    p.angle += p.speed * dt;
-  }
-}
-
-function drawEclipseBackground() {
-  const cx = LOGICAL_WIDTH / 2;
-  const cy = LOGICAL_HEIGHT / 2;
-
-  // Deep space backdrop
-  const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 760);
-  bgGrad.addColorStop(0, "#0f1c38");
-  bgGrad.addColorStop(0.55, "#080e1e");
-  bgGrad.addColorStop(1, "#04060d");
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-  // Orbital particles
-  for (const p of particles) {
-    const x = cx + Math.cos(p.angle) * p.radius;
-    const y = cy + Math.sin(p.angle) * p.radius;
-    ctx.fillStyle = `rgba(148, 163, 184, ${p.alpha})`;
-    ctx.beginPath();
-    ctx.arc(x, y, p.size, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Rotating centrifuge rings
-  const rings = [
-    { r: 170, speed: 0.25, dash: [36, 18], color: "rgba(56, 189, 248, 0.28)", width: 2 },
-    { r: 245, speed: -0.18, dash: [60, 28], color: "rgba(245, 158, 11, 0.22)", width: 2 },
-    { r: 330, speed: 0.11, dash: [14, 22], color: "rgba(56, 189, 248, 0.16)", width: 1.5 },
-  ];
-
-  for (const ring of rings) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(elapsed * ring.speed);
-    ctx.strokeStyle = ring.color;
-    ctx.lineWidth = ring.width;
-    ctx.setLineDash(ring.dash);
-    ctx.beginPath();
-    ctx.arc(0, 0, ring.r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Central eclipse corona
-  const pulse = 0.5 + 0.5 * Math.sin(elapsed * 1.8);
-  const corona = ctx.createRadialGradient(cx, cy, 45, cx, cy, 125 + pulse * 14);
-  corona.addColorStop(0, "rgba(245, 158, 11, 0.45)");
-  corona.addColorStop(0.5, "rgba(56, 189, 248, 0.18)");
-  corona.addColorStop(1, "rgba(56, 189, 248, 0)");
-  ctx.fillStyle = corona;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 140, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Eclipse core
-  ctx.fillStyle = "#04060d";
-  ctx.beginPath();
-  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(245, 158, 11, 0.65)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
 }
 
 function render() {
   ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-  drawEclipseBackground();
+  environment.render(ctx, elapsed, gameState === "PLAYING");
 
   if (gameState === "PLAYING") {
     ctx.fillStyle = "rgba(241, 245, 249, 0.88)";
-    ctx.font = "600 22px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 18px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("CENTRIFUGE ACTIVE — PRESS ESC FOR MENU", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 48);
+    ctx.fillText("OBSERVATORY ACTIVE — PRESS ESC FOR MENU", LOGICAL_WIDTH / 2, 36);
   }
 }
 
