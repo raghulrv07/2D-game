@@ -16,6 +16,7 @@ export class PlayerVehicle {
 
     this.angle = 0;
     this.angularVel = 0;
+    this.spinCharge = 0;
     this.onGround = false;
 
     this.moveSpeed = 420;
@@ -38,6 +39,7 @@ export class PlayerVehicle {
     this.vy = 0;
     this.angle = 0;
     this.angularVel = 0;
+    this.spinCharge = 0;
     this.onGround = false;
     this.thrustPower = 0;
   }
@@ -66,16 +68,24 @@ export class PlayerVehicle {
       this.thrustPower = 1;
     }
 
-    // Manual rotation (Q / E) + subtle banking
+    // Centrifuge spin & rotation (Q / E) + subtle banking
     let rotDir = 0;
     if (keys["KeyQ"]) rotDir -= 1;
     if (keys["KeyE"]) rotDir += 1;
 
     if (rotDir !== 0) {
-      this.angle += rotDir * this.rotSpeed * dt;
+      this.angularVel += rotDir * 14 * dt;
+      this.angularVel = Math.max(-10, Math.min(10, this.angularVel));
+      this.angle += this.angularVel * dt;
+      this.spinCharge = Math.min(1, this.spinCharge + dt * 0.9);
     } else {
-      const targetBank = (this.vx / this.moveSpeed) * 0.22;
-      this.angle += (targetBank - this.angle) * Math.min(1, dt * 10);
+      this.angularVel *= Math.pow(0.88, dt * 60);
+      this.angle += this.angularVel * dt;
+      this.spinCharge = Math.max(0, this.spinCharge - dt * 0.45);
+      if (Math.abs(this.angularVel) < 0.2) {
+        const targetBank = (this.vx / this.moveSpeed) * 0.22;
+        this.angle += (targetBank - this.angle) * Math.min(1, dt * 10);
+      }
     }
 
     // Gravity with terminal velocity clamp
@@ -129,6 +139,17 @@ export class PlayerVehicle {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
+
+    // Centrifuge spin charge ring
+    if (this.spinCharge > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = this.spinCharge > 0.7 ? PALETTE.amber : PALETTE.cyan;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.spinCharge);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Thruster exhaust flame
     const flicker = 0.8 + 0.4 * Math.sin(elapsed * 40);

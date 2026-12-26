@@ -109,6 +109,7 @@ function closeModal() {
 function startGame() {
   closeModal();
   player.reset(LOGICAL_WIDTH / 2, 540);
+  environment.resetStations();
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
 }
@@ -118,10 +119,26 @@ function returnToMenu() {
   mainMenu.classList.remove("hidden");
 }
 
+function updateStations(dt) {
+  for (const ring of environment.collectorRings) {
+    if (ring.activated) continue;
+    const dx = player.x - ring.x;
+    const dy = player.y - ring.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 110 && player.spinCharge > 0.2) {
+      ring.charge = Math.min(1, ring.charge + dt * 0.65 * player.spinCharge);
+      if (ring.charge >= 1) {
+        ring.activated = true;
+      }
+    }
+  }
+}
+
 function update(dt) {
   elapsed += dt;
   if (gameState === "PLAYING") {
     player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
+    updateStations(dt);
   }
 }
 
@@ -130,16 +147,35 @@ function render() {
   environment.render(ctx, elapsed, gameState === "PLAYING");
 
   if (gameState === "PLAYING") {
+    // Draw energy tether to nearby charging station
+    for (const ring of environment.collectorRings) {
+      if (ring.activated) continue;
+      const dist = Math.hypot(player.x - ring.x, player.y - ring.y);
+      if (dist < 110 && player.spinCharge > 0.2) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(player.x, player.y);
+        ctx.lineTo(ring.x, ring.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     player.render(ctx, elapsed);
-    ctx.fillStyle = "rgba(241, 245, 249, 0.88)";
-    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
+
+    const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
+    ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
+    ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`STATIONS: ${activatedCount} / ${environment.collectorRings.length}`, 28, 30);
+    ctx.textAlign = "right";
+    ctx.fillText(`SPIN CHARGE: ${Math.round(player.spinCharge * 100)}%`, LOGICAL_WIDTH - 28, 30);
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(
-      "MOVE: A/D or ARROWS  |  JUMP: W/UP/SPACE  |  ROTATE: Q/E  |  MENU: ESC",
-      LOGICAL_WIDTH / 2,
-      28
-    );
+    ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
+    ctx.fillText("HOLD Q / E NEAR STATIONS TO CHARGE  |  ESC: MENU", LOGICAL_WIDTH / 2, 30);
   }
 }
 

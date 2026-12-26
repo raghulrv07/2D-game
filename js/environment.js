@@ -41,12 +41,19 @@ export class ObservatoryEnvironment {
     ];
 
     this.collectorRings = [
-      { x: 255, y: 455, r: 26, speed: 1.1, color: PALETTE.cyan },
-      { x: 640, y: 520, r: 30, speed: -0.9, color: PALETTE.amber },
-      { x: 1025, y: 455, r: 26, speed: 1.1, color: PALETTE.cyan },
-      { x: 375, y: 305, r: 22, speed: -1.3, color: PALETTE.cyan },
-      { x: 905, y: 305, r: 22, speed: 1.3, color: PALETTE.cyan },
+      { x: 255, y: 455, r: 26, speed: 1.1, color: PALETTE.cyan, charge: 0, activated: false },
+      { x: 640, y: 520, r: 30, speed: -0.9, color: PALETTE.amber, charge: 0, activated: false },
+      { x: 1025, y: 455, r: 26, speed: 1.1, color: PALETTE.cyan, charge: 0, activated: false },
+      { x: 375, y: 305, r: 22, speed: -1.3, color: PALETTE.cyan, charge: 0, activated: false },
+      { x: 905, y: 305, r: 22, speed: 1.3, color: PALETTE.cyan, charge: 0, activated: false },
     ];
+  }
+
+  resetStations() {
+    for (const ring of this.collectorRings) {
+      ring.charge = 0;
+      ring.activated = false;
+    }
   }
 
   drawBackdrop(ctx, elapsed) {
@@ -194,24 +201,41 @@ export class ObservatoryEnvironment {
 
   drawCollectorRings(ctx, elapsed) {
     for (const ring of this.collectorRings) {
-      ctx.save();
-      ctx.translate(ring.x, ring.y + Math.sin(elapsed * 2 + ring.x) * 4);
-      ctx.rotate(elapsed * ring.speed);
+      const yOffset = Math.sin(elapsed * 2 + ring.x) * 4;
+      const rx = ring.x;
+      const ry = ring.y + yOffset;
+      const activeColor = ring.activated ? PALETTE.amber : ring.color;
+      const spinMult = ring.activated ? 2.6 : 1 + ring.charge * 1.5;
 
-      ctx.strokeStyle = ring.color;
-      ctx.lineWidth = 3;
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(elapsed * ring.speed * spinMult);
+
+      ctx.strokeStyle = activeColor;
+      ctx.lineWidth = ring.activated ? 4 : 3;
       ctx.setLineDash([16, 10]);
       ctx.beginPath();
       ctx.arc(0, 0, ring.r, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(241, 245, 249, 0.35)";
+      ctx.strokeStyle = ring.activated ? "rgba(245, 158, 11, 0.55)" : "rgba(241, 245, 249, 0.35)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(0, 0, ring.r - 7, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+
+      // Charge progress arc (non-rotating)
+      if (ring.charge > 0 && !ring.activated) {
+        ctx.save();
+        ctx.strokeStyle = PALETTE.amber;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(rx, ry, ring.r + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring.charge);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
