@@ -33,12 +33,12 @@ export class ObservatoryEnvironment {
     }));
 
     this.platforms = [
-      { x: 140, y: 520, w: 230, h: 18, accent: PALETTE.cyan, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
-      { x: 515, y: 590, w: 250, h: 20, accent: PALETTE.amber, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
-      { x: 910, y: 520, w: 230, h: 18, accent: PALETTE.cyan, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
-      { x: 290, y: 365, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
-      { x: 820, y: 365, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
-      { x: 555, y: 270, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0 },
+      { x: 140, y: 520, baseX: 140, w: 230, h: 18, accent: PALETTE.cyan, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0, moveAmp: 0, moveSpeed: 0 },
+      { x: 515, y: 590, baseX: 515, w: 250, h: 20, accent: PALETTE.amber, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0, moveAmp: 0, moveSpeed: 0 },
+      { x: 910, y: 520, baseX: 910, w: 230, h: 18, accent: PALETTE.cyan, unstable: false, triggered: false, timer: 2.0, broken: false, respawnTimer: 0, moveAmp: 0, moveSpeed: 0 },
+      { x: 290, y: 365, baseX: 290, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0, moveAmp: 55, moveSpeed: 1.2 },
+      { x: 820, y: 365, baseX: 820, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0, moveAmp: 55, moveSpeed: -1.2 },
+      { x: 555, y: 270, baseX: 555, w: 170, h: 14, accent: "#f97316", unstable: true, triggered: false, timer: 2.0, broken: false, respawnTimer: 0, moveAmp: 75, moveSpeed: 1.5 },
     ];
 
     this.collectorRings = [
@@ -63,8 +63,13 @@ export class ObservatoryEnvironment {
     }
   }
 
-  updatePlatforms(dt) {
+  updatePlatforms(dt, elapsed = 0, enableMoving = false) {
     for (const p of this.platforms) {
+      if (enableMoving && p.moveAmp > 0) {
+        p.x = p.baseX + Math.sin(elapsed * p.moveSpeed) * p.moveAmp;
+      } else {
+        p.x = p.baseX;
+      }
       if (!p.unstable) continue;
       if (p.broken) {
         p.respawnTimer -= dt;

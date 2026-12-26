@@ -47,9 +47,12 @@ const hudSpin = document.getElementById("hudSpin");
 const btnSoundToggle = document.getElementById("btnSoundToggle");
 const btnPause = document.getElementById("btnPause");
 
-let gameState = "MENU"; // "MENU" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE" | "GAME_OVER" | "RESTARTING"
+const LEVEL_DURATION = 180; // 3 minutes per level
+let gameState = "MENU"; // "MENU" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE" | "GAME_OVER" | "TIME_UP" | "RESTARTING"
 let currentLevel = 1;
-let levelTime = 0;
+let levelTimeRemaining = LEVEL_DURATION;
+let currentSection = 1;
+let exitUnlocked = false;
 let lastTime = 0;
 let elapsed = 0;
 const camera = { x: 0, y: 0, shake: 0 };
@@ -158,7 +161,9 @@ function startLevel(level = 1) {
   audio.playClick();
   audio.startMusic();
   currentLevel = level;
-  levelTime = 0;
+  levelTimeRemaining = LEVEL_DURATION;
+  currentSection = 1;
+  exitUnlocked = false;
   closeModal();
   player.reset(LOGICAL_WIDTH / 2, 540);
   environment.resetStations();
@@ -188,6 +193,30 @@ function triggerGameOver() {
     </button>
   `;
   document.getElementById("btnRestartLevel").addEventListener("click", restartLevel);
+  modalOverlay.classList.remove("hidden");
+  modalOverlay.setAttribute("aria-hidden", "false");
+}
+
+function triggerTimeUp() {
+  gameState = "TIME_UP";
+  audio.playHit();
+  modalTitle.textContent = "TIME UP";
+  modalBody.innerHTML = `
+    <p><strong>03:00 Timer Expired!</strong></p>
+    <p>Level: <strong>${currentLevel}</strong> — Section <strong>${currentSection} / 5</strong></p>
+    <button id="btnRetryTimeUp" class="sci-btn sci-btn--primary" type="button">
+      <span class="btn-label">RETRY</span>
+    </button>
+    <button id="btnMenuTimeUp" class="sci-btn" type="button">
+      <span class="btn-label">MAIN MENU</span>
+    </button>
+  `;
+  document.getElementById("btnRetryTimeUp").addEventListener("click", restartLevel);
+  document.getElementById("btnMenuTimeUp").addEventListener("click", () => {
+    audio.playClick();
+    closeModal();
+    returnToMenu();
+  });
   modalOverlay.classList.remove("hidden");
   modalOverlay.setAttribute("aria-hidden", "false");
 }
@@ -281,16 +310,40 @@ function updateObstacles(dt) {
 function checkLevelComplete() {
   const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
   const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
-  const reqStations = currentLevel === 1 ? 3 : environment.collectorRings.length;
-  const reqOres = currentLevel === 1 ? 3 : 6;
+  const cargoTotal = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
 
-  if (activatedCount >= reqStations && totalOres >= reqOres) {
+  // 5-Section progression per level
+  if (currentLevel === 1) {
+    if (totalOres + cargoTotal < 3) currentSection = 1;
+    else if (totalOres < 3) currentSection = 2;
+    else if (activatedCount < 2) currentSection = 3;
+    else if (activatedCount < 5 || totalOres < 6) currentSection = 4;
+    else {
+      currentSection = 5;
+      exitUnlocked = true;
+    }
+  } else {
+    if (totalOres + cargoTotal < 4) currentSection = 1;
+    else if (totalOres < 6) currentSection = 2;
+    else if (activatedCount < 3) currentSection = 3;
+    else if (activatedCount < 5 || totalOres < 9) currentSection = 4;
+    else {
+      currentSection = 5;
+      exitUnlocked = true;
+    }
+  }
+
+  // Final Exit Portal check (640, 520)
+  if (exitUnlocked && Math.hypot(player.x - 640, player.y - 520) < 42) {
     gameState = "LEVEL_COMPLETE";
     audio.playComplete();
+    const timeUsed = Math.round(LEVEL_DURATION - levelTimeRemaining);
+    const mins = String(Math.floor(timeUsed / 60)).padStart(2, "0");
+    const secs = String(timeUsed % 60).padStart(2, "0");
     if (currentLevel === 1) {
       modalTitle.textContent = "LEVEL 1 COMPLETE";
       modalBody.innerHTML = `
-        <p><strong>Tutorial Sector Stabilized!</strong></p>
+        <p><strong>Tutorial Sector Stabilized in ${mins}:${secs}!</strong></p>
         <p>Stations Activated: <strong>${activatedCount} / ${environment.collectorRings.length}</strong></p>
         <p>Ores Separated: <strong>${totalOres}</strong></p>
         <button id="btnNextLevel" class="sci-btn sci-btn--primary" type="button">
@@ -301,7 +354,7 @@ function checkLevelComplete() {
     } else {
       modalTitle.textContent = "OBSERVATORY STABILIZED";
       modalBody.innerHTML = `
-        <p><strong>ALL SECTORS SECURED — VICTORY!</strong></p>
+        <p><strong>ALL SECTORS SECURED IN ${mins}:${secs} — VICTORY!</strong></p>
         <p>Final Stations Activated: <strong>${activatedCount} / ${environment.collectorRings.length}</strong></p>
         <p>Total Ores Separated: <strong>${totalOres}</strong></p>
         <p>Press <strong>BACK</strong> or <strong>ESC</strong> to return to the Main Menu.</p>
@@ -326,16 +379,11 @@ function updateHud() {
   const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
   const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
   const cargoTotal = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
-  const reqStations = currentLevel === 1 ? 3 : environment.collectorRings.length;
-  const reqOres = currentLevel === 1 ? 3 : 6;
-
-  const progress = Math.min(
-    100,
-    Math.round(((activatedCount / reqStations + Math.min(1, totalOres / reqOres)) / 2) * 100)
-  );
+  const progress = Math.min(100, Math.round(((currentSection - 1) / 4) * 100 + (exitUnlocked ? 0 : 0)));
   const score = activatedCount * 250 + totalOres * 100;
-  const mins = String(Math.floor(levelTime / 60)).padStart(2, "0");
-  const secs = String(Math.floor(levelTime % 60)).padStart(2, "0");
+  const ceilSec = Math.ceil(levelTimeRemaining);
+  const mins = String(Math.floor(ceilSec / 60)).padStart(2, "0");
+  const secs = String(ceilSec % 60).padStart(2, "0");
 
   hudLevel.textContent = String(currentLevel).padStart(2, "0");
   hudScore.textContent = String(score);
@@ -353,8 +401,8 @@ function updateHud() {
 function update(dt) {
   elapsed += dt;
   if (gameState === "PLAYING") {
-    levelTime += dt;
-    environment.updatePlatforms(dt);
+    levelTimeRemaining = Math.max(0, levelTimeRemaining - dt);
+    environment.updatePlatforms(dt, elapsed, currentLevel === 2);
     player.update(dt, keys, environment.platforms, PLAY_BOUNDS);
     updateStations(dt);
     oreManager.update(dt, player, environment.collectorRings);
@@ -362,6 +410,10 @@ function update(dt) {
     updateObstacles(dt);
     updateCamera(dt);
     updateHud();
+    if (levelTimeRemaining <= 0) {
+      triggerTimeUp();
+      return;
+    }
     if (penumbra.integrity <= 0) {
       triggerGameOver();
       return;
@@ -417,6 +469,18 @@ function render() {
       ctx.stroke();
       ctx.restore();
     }
+    if (exitUnlocked) {
+      ctx.save();
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.arc(640, 520, 38 + Math.sin(elapsed * 5) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(34, 197, 94, 0.22)";
+      ctx.fill();
+      ctx.restore();
+    }
     player.render(ctx, elapsed);
     penumbra.render(ctx, elapsed);
     ctx.restore();
@@ -429,20 +493,9 @@ function render() {
       ctx.restore();
     }
 
-    // Screen-space HUD objective banner
-    const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
-    const totalOres = oreManager.collected.cryo + oreManager.collected.solar + oreManager.collected.void;
-    const cargoTotal2 = oreManager.cargo.cryo + oreManager.cargo.solar + oreManager.cargo.void;
-    let tip = `LEVEL ${currentLevel} GOAL: ACTIVATE ${currentLevel === 1 ? 3 : 5} STATIONS & SEPARATE ${currentLevel === 1 ? 3 : 6} ORES`;
-    if (currentLevel === 1) {
-      if (totalOres === 0 && cargoTotal2 === 0) {
-        tip = "STEP 1: MOVE (A/D) & JUMP (SPACE) TO COLLECT ORES";
-      } else if (cargoTotal2 > 0 && totalOres < 3) {
-        tip = "STEP 2: HOLD Q / E NEAR A COLLECTOR RING TO SEPARATE ORES";
-      } else if (activatedCount < 3) {
-        tip = `STEP 3: CHARGE STATIONS (${activatedCount}/3) BY SPINNING NEARBY`;
-      }
-    }
+    const tip = exitUnlocked
+      ? `SECTION 5/5: ENTER THE GREEN EXIT PORTAL AT CENTER!`
+      : `LVL ${currentLevel} — SECTION ${currentSection}/5: ${currentLevel === 1 ? "COLLECT & SEPARATE ORES, ALIGN 5 STATIONS" : "MASTER MOVING PLATFORMS, PENUMBRA & 5 STATIONS"}`;
     ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
     ctx.font = "600 14px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
@@ -478,7 +531,7 @@ function init() {
   btnCredits.addEventListener("click", () => openModal("CREDITS"));
   btnCloseModal.addEventListener("click", () => {
     closeModal();
-    if (gameState === "PAUSED" || gameState === "LEVEL_COMPLETE" || gameState === "GAME_OVER") {
+    if (gameState === "PAUSED" || gameState === "LEVEL_COMPLETE" || gameState === "GAME_OVER" || gameState === "TIME_UP") {
       returnToMenu();
     }
   });
