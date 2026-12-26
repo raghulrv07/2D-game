@@ -44,6 +44,7 @@ const hudVoid = document.getElementById("hudVoid");
 const hudCargo = document.getElementById("hudCargo");
 const hudShield = document.getElementById("hudShield");
 const hudSpin = document.getElementById("hudSpin");
+const btnSoundToggle = document.getElementById("btnSoundToggle");
 const btnPause = document.getElementById("btnPause");
 
 let gameState = "MENU"; // "MENU" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE" | "GAME_OVER" | "RESTARTING"
@@ -203,21 +204,37 @@ function returnToMenu() {
 
 function togglePause() {
   if (gameState === "PLAYING") {
+    audio.playClick();
     gameState = "PAUSED";
     modalTitle.textContent = "PAUSED";
     modalBody.innerHTML = `
-      <p>Simulation paused. Resume or return to Main Menu.</p>
-      <button id="btnResume" class="sci-btn sci-btn--primary" type="button">
-        <span class="btn-label">RESUME</span>
-      </button>
+      <p>Simulation paused. Choose an action below:</p>
+      <button id="btnResume" class="sci-btn sci-btn--primary" type="button"><span class="btn-label">RESUME</span></button>
+      <button id="btnPauseRestart" class="sci-btn" type="button"><span class="btn-label">RESTART</span></button>
+      ${currentLevel > 1 ? '<button id="btnPrevLevel" class="sci-btn" type="button"><span class="btn-label">PREVIOUS LEVEL</span></button>' : ""}
+      ${currentLevel < 2 ? '<button id="btnSkipNext" class="sci-btn" type="button"><span class="btn-label">NEXT LEVEL</span></button>' : ""}
+      <button id="btnPauseMenu" class="sci-btn" type="button"><span class="btn-label">MAIN MENU</span></button>
     `;
     document.getElementById("btnResume").addEventListener("click", () => {
+      audio.playClick();
       closeModal();
       gameState = "PLAYING";
     });
+    document.getElementById("btnPauseRestart").addEventListener("click", restartLevel);
+    document.getElementById("btnPauseMenu").addEventListener("click", () => {
+      audio.playClick();
+      closeModal();
+      returnToMenu();
+    });
+    const prevBtn = document.getElementById("btnPrevLevel");
+    if (prevBtn) prevBtn.addEventListener("click", () => startLevel(currentLevel - 1));
+    const nextBtn = document.getElementById("btnSkipNext");
+    if (nextBtn) nextBtn.addEventListener("click", () => startLevel(currentLevel + 1));
+
     modalOverlay.classList.remove("hidden");
     modalOverlay.setAttribute("aria-hidden", "false");
   } else if (gameState === "PAUSED") {
+    audio.playClick();
     closeModal();
     gameState = "PLAYING";
   }
@@ -464,6 +481,11 @@ function init() {
     if (gameState === "PAUSED" || gameState === "LEVEL_COMPLETE" || gameState === "GAME_OVER") {
       returnToMenu();
     }
+  });
+  btnSoundToggle.addEventListener("click", () => {
+    const muted = audio.toggleMute();
+    btnSoundToggle.querySelector(".btn-label").textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+    if (!muted) audio.playClick();
   });
   btnPause.addEventListener("click", togglePause);
 
