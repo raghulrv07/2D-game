@@ -51,7 +51,8 @@ let currentLevel = 1;
 let levelTime = 0;
 let lastTime = 0;
 let elapsed = 0;
-const camera = { x: 0, y: 0 };
+const camera = { x: 0, y: 0, shake: 0 };
+let screenFlash = { alpha: 0, color: "#38bdf8" };
 
 // Level obstacles (Level 1 uses first 2; Level 2 uses all 3 at higher speed)
 const obstacles = [
@@ -211,6 +212,7 @@ function updateStations(dt) {
       ring.charge = Math.min(1, ring.charge + dt * 0.65 * player.spinCharge);
       if (ring.charge >= 1) {
         ring.activated = true;
+        screenFlash = { alpha: 0.22, color: "#f59e0b" };
       }
     }
   }
@@ -231,6 +233,8 @@ function updateObstacles(dt) {
       player.vx = nx * 260;
       player.vy = ny * 260 - 120;
       penumbra.integrity = Math.max(0, penumbra.integrity - 18 * dt * 10);
+      camera.shake = 8;
+      screenFlash = { alpha: 0.25, color: "#ef4444" };
       audio.playHit();
     }
   }
@@ -276,6 +280,8 @@ function updateCamera(dt) {
   const smooth = Math.min(1, dt * 6);
   camera.x += (targetX - camera.x) * smooth;
   camera.y += (targetY - camera.y) * smooth;
+  camera.shake = Math.max(0, camera.shake - 28 * dt);
+  screenFlash.alpha = Math.max(0, screenFlash.alpha - 0.9 * dt);
 }
 
 function updateHud() {
@@ -331,7 +337,9 @@ function render() {
 
   ctx.save();
   if (gameState === "PLAYING") {
-    ctx.translate(-camera.x, -camera.y);
+    const sx = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+    const sy = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+    ctx.translate(-camera.x + sx, -camera.y + sy);
   }
   environment.render(ctx, elapsed, gameState === "PLAYING");
 
@@ -374,6 +382,14 @@ function render() {
     player.render(ctx, elapsed);
     penumbra.render(ctx, elapsed);
     ctx.restore();
+
+    if (screenFlash.alpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = screenFlash.alpha;
+      ctx.fillStyle = screenFlash.color;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
 
     // Screen-space HUD objective banner
     const activatedCount = environment.collectorRings.filter((r) => r.activated).length;
