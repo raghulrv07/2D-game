@@ -7,6 +7,7 @@ import { ObservatoryEnvironment } from "./environment.js";
 import { PlayerVehicle } from "./player.js";
 import { OreManager } from "./ores.js";
 import { SolarPenumbraSystem } from "./penumbra.js";
+import { audio } from "./audio.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -121,10 +122,27 @@ function resizeCanvas() {
 }
 
 function openModal(key) {
-  const content = MODAL_CONTENT[key];
-  if (!content) return;
-  modalTitle.textContent = content.title;
-  modalBody.innerHTML = content.html;
+  audio.playClick();
+  if (key === "SETTINGS") {
+    modalTitle.textContent = "SETTINGS";
+    modalBody.innerHTML = `
+      <p><strong>Master Volume:</strong> <input id="volSlider" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" /></p>
+      <p><button id="btnMuteToggle" class="sci-btn sci-btn--compact" type="button"><span class="btn-label">${audio.muted ? "UNMUTE AUDIO" : "MUTE AUDIO"}</span></button></p>
+      <p><strong>Graphics:</strong> High-DPI Canvas Scaling Enabled</p>
+    `;
+    document.getElementById("volSlider").addEventListener("input", (e) => {
+      audio.setVolume(Number(e.target.value) / 100);
+    });
+    document.getElementById("btnMuteToggle").addEventListener("click", (e) => {
+      const muted = audio.toggleMute();
+      e.currentTarget.querySelector(".btn-label").textContent = muted ? "UNMUTE AUDIO" : "MUTE AUDIO";
+    });
+  } else {
+    const content = MODAL_CONTENT[key];
+    if (!content) return;
+    modalTitle.textContent = content.title;
+    modalBody.innerHTML = content.html;
+  }
   modalOverlay.classList.remove("hidden");
   modalOverlay.setAttribute("aria-hidden", "false");
 }
@@ -135,6 +153,8 @@ function closeModal() {
 }
 
 function startLevel(level = 1) {
+  audio.playClick();
+  audio.startMusic();
   currentLevel = level;
   levelTime = 0;
   closeModal();
@@ -211,6 +231,7 @@ function updateObstacles(dt) {
       player.vx = nx * 260;
       player.vy = ny * 260 - 120;
       penumbra.integrity = Math.max(0, penumbra.integrity - 18 * dt * 10);
+      audio.playHit();
     }
   }
 }
@@ -223,6 +244,7 @@ function checkLevelComplete() {
 
   if (activatedCount >= reqStations && totalOres >= reqOres) {
     gameState = "LEVEL_COMPLETE";
+    audio.playComplete();
     if (currentLevel === 1) {
       modalTitle.textContent = "LEVEL 1 COMPLETE";
       modalBody.innerHTML = `
@@ -413,6 +435,9 @@ function init() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (!keys[e.code] && (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") && gameState === "PLAYING" && player.onGround) {
+      audio.playJump();
+    }
     keys[e.code] = true;
     if (e.key === "Escape") {
       if (!modalOverlay.classList.contains("hidden")) {
