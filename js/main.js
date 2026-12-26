@@ -46,7 +46,7 @@ const hudShield = document.getElementById("hudShield");
 const hudSpin = document.getElementById("hudSpin");
 const btnPause = document.getElementById("btnPause");
 
-let gameState = "MENU"; // "MENU" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE"
+let gameState = "MENU"; // "MENU" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE" | "GAME_OVER" | "RESTARTING"
 let currentLevel = 1;
 let levelTime = 0;
 let lastTime = 0;
@@ -168,6 +168,27 @@ function startLevel(level = 1) {
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
   gameHud.classList.remove("hidden");
+}
+
+function restartLevel() {
+  gameState = "RESTARTING";
+  startLevel(currentLevel);
+}
+
+function triggerGameOver() {
+  gameState = "GAME_OVER";
+  audio.playHit();
+  modalTitle.textContent = "GAME OVER";
+  modalBody.innerHTML = `
+    <p><strong>Shield Integrity Depleted!</strong></p>
+    <p>Level: <strong>${currentLevel}</strong></p>
+    <button id="btnRestartLevel" class="sci-btn sci-btn--primary" type="button">
+      <span class="btn-label">RESTART LEVEL</span>
+    </button>
+  `;
+  document.getElementById("btnRestartLevel").addEventListener("click", restartLevel);
+  modalOverlay.classList.remove("hidden");
+  modalOverlay.setAttribute("aria-hidden", "false");
 }
 
 function startGame() {
@@ -325,8 +346,8 @@ function update(dt) {
     updateCamera(dt);
     updateHud();
     if (penumbra.integrity <= 0) {
-      player.reset(LOGICAL_WIDTH / 2, 540);
-      penumbra.integrity = 100;
+      triggerGameOver();
+      return;
     }
     checkLevelComplete();
   }
@@ -440,7 +461,7 @@ function init() {
   btnCredits.addEventListener("click", () => openModal("CREDITS"));
   btnCloseModal.addEventListener("click", () => {
     closeModal();
-    if (gameState === "PAUSED" || gameState === "LEVEL_COMPLETE") {
+    if (gameState === "PAUSED" || gameState === "LEVEL_COMPLETE" || gameState === "GAME_OVER") {
       returnToMenu();
     }
   });
